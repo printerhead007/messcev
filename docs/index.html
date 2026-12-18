@@ -237,8 +237,22 @@
     btn.disabled = true;
     setMsg(msgEl, 'Wysyłanie…', '');
     try {
-                 const params = new URLSearchParams({ message: text, title, priority: $('urgent').checked ? '5' : '4' });
-      await fetch(`${cfg.server}/${topic}/publish?${params}`, { mode: 'no-cors' });
+                      const params = new URLSearchParams({ message: text, title, priority: $('urgent').checked ? '5' : '4' });
+      const url = `${cfg.server}/${topic}/publish?${params}`;
+      const start = Math.floor(Date.now() / 1000) - 5;
+      await fetch(url, { mode: 'no-cors', referrerPolicy: 'no-referrer', cache: 'no-store' }).catch(() => {});
+      await new Promise(r => setTimeout(r, 1500));
+      const r = await fetch(`${cfg.server}/${topic}/json?poll=1&since=5m`, { cache: 'no-store' });
+      const found = (await r.text()).split('\n').some(l => { try { const m = JSON.parse(l); return m.event === 'message' && m.message === text && m.time >= start; } catch (e) { return false; } });
+      if (!found) {
+        msgEl.className = 'msg err';
+        msgEl.textContent = 'Serwer nie przyjął komunikatu. ';
+        const a = document.createElement('a');
+        a.href = url; a.target = '_blank'; a.rel = 'noreferrer noopener';
+        a.textContent = 'Kliknij tutaj, aby wysłać go bezpośrednio';
+        msgEl.appendChild(a);
+        return;
+      }
       setMsg(msgEl, `Wysłano do: ${target}.`, 'ok');
       $('text').value = ''; $('title').value = ''; $('urgent').checked = false; $('manual').value = '';
       renderAcks(lastAcks);
