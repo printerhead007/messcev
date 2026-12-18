@@ -237,13 +237,8 @@
     btn.disabled = true;
     setMsg(msgEl, 'Wysyłanie…', '');
     try {
-           const params = new URLSearchParams({ title, priority: $('urgent').checked ? '5' : '4' });
-      const r = await fetch(`${cfg.server}/${topic}?${params}`, { method: 'POST', body: text });
-      if (!r.ok) throw new Error(r.status === 429 ? 'przekroczono limit wiadomości serwera, spróbuj później' : 'HTTP ' + r.status);
-      const res = await r.json();
-      sent.unshift({ id: res.id, title, target, time: res.time || Math.floor(Date.now() / 1000) });
-      sent = sent.slice(0, 20);
-      store('sent', JSON.stringify(sent));
+                 const params = new URLSearchParams({ message: text, title, priority: $('urgent').checked ? '5' : '4' });
+      await fetch(`${cfg.server}/${topic}/publish?${params}`, { mode: 'no-cors' });
       setMsg(msgEl, `Wysłano do: ${target}.`, 'ok');
       $('text').value = ''; $('title').value = ''; $('urgent').checked = false; $('manual').value = '';
       renderAcks(lastAcks);
