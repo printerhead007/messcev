@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Komunikaty – wysyłanie</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--text:#1d2129;--muted:#6b7280;--accent:#2563eb;--danger:#dc2626;--ok:#15803d;--border:#e5e7eb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45}
+  main{max-width:760px;margin:0 auto;padding:28px 16px 64px}
+  h1{font-size:26px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 20px}
+  section{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px}
+  label.f{display:block;font-size:13px;font-weight:600;margin:14px 0 4px}
+  input[type=text],textarea,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font:inherit;background:#fff;color:inherit}
+  textarea{min-height:120px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .row > *{flex:1 1 200px}
+  button{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid var(--border);background:#fff;color:inherit;cursor:pointer}
+  button:hover{background:#f9fafb}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+  button.primary:hover{filter:brightness(1.07)}
+  button.primary:disabled{opacity:.6;cursor:wait}
+  .targets{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px}
+  .targets label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+  .check{display:inline-flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer}
+  .msg{margin-top:12px;font-size:14px;min-height:1.2em}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--danger)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  .muted{color:var(--muted);font-size:13px}
+  .warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:13px;margin-top:12px}
+  details > summary{cursor:pointer;font-weight:600;font-size:17px}
+  details[open] > summary{margin-bottom:6px}
+  .pill{display:inline-block;background:#eef2ff;color:#3730a3;border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;font-size:12px}
+  .hidden{display:none}
+  code{background:#f3f4f6;padding:1px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Komunikaty</h1>
+  <p class="sub">Wysyłanie komunikatów wyświetlanych nad wszystkimi aplikacjami na telefonach z Androidem.</p>
+
+  <section>
+    <details id="setupBox">
+      <summary>Ustawienia</summary>
+      <label class="f" for="key">Klucz (ten sam co w aplikacji na telefonach)</label>
+      <input type="text" id="key" placeholder="np. firma-k8x2q9m4" autocomplete="off" spellcheck="false">
+      <label class="f" for="server">Serwer</label>
+      <input type="text" id="server" placeholder="https://ntfy.sh" spellcheck="false">
+      <div class="row">
+        <button class="primary" id="saveCfg">Zapisz</button>
+        <button id="genKey">Wygeneruj nowy klucz</button>
+        <button id="copyLink">Skopiuj link dla nadawcy</button>
+      </div>
+      <div class="msg" id="cfgMsg"></div>
+      <div class="warn">Klucz działa jak hasło: każdy, kto zna klucz albo ma link, może wysyłać komunikaty.
+        Komunikaty przechodzą przez publiczny serwer ntfy.sh, więc nie wysyłaj w nich haseł ani danych poufnych.</div>
+    </details>
+  </section>
+
+  <section id="sendBox">
+    <h2>Nowy komunikat</h2>
+    <div class="targets">
+      <label><input type="radio" name="target" value="all" checked> Wszystkie urządzenia</label>
+      <label><input type="radio" name="target" value="group"> Grupa</label>
+      <label><input type="radio" name="target" value="device"> Jedno urządzenie</label>
+    </div>
+    <div id="pickBox" class="hidden">
+      <label class="f" for="pick" id="pickLabel">Wybierz</label>
+      <select id="pick"></select>
+      <label class="f" for="manual">…albo wpisz nazwę ręcznie</label>
+      <input type="text" id="manual" placeholder="np. kasa-1" spellcheck="false">
+    </div>
+    <label class="f" for="title">Tytuł</label>
+    <input type="text" id="title" placeholder="np. Uwaga" maxlength="120">
+    <label class="f" for="text">Treść</label>
+    <textarea id="text" placeholder="Treść komunikatu…" maxlength="3500"></textarea>
+    <label class="check"><input type="checkbox" id="urgent"> Pilny (czerwona ramka)</label>
+    <div class="row"><button class="primary" id="send">Wyślij komunikat</button></div>
+    <div class="msg" id="sendMsg"></div>
+  </section>
+
+  <section>
+    <h2>Potwierdzenia przeczytania</h2>
+    <div id="acks" class="muted">Brak danych.</div>
+  </section>
+
+  <section>
+    <h2>Urządzenia</h2>
+    <div id="devices" class="muted">Brak danych.</div>
+    <p class="muted">Lista pokazuje urządzenia, które zgłosiły się w ciągu ostatnich 12 godzin (aplikacja zgłasza się co godzinę).</p>
+    <div class="row"><button id="refresh">Odśwież</button></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const DEFAULT_SERVER = 'https://ntfy.sh';
+  const $ = id => document.getElementById(id);
+
+  // Musi działać tak samo jak Prefs.slug() w aplikacji.
+  function slug(s) {
+    return (s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const cfg = {
+    server: hash.get('s') || load('server') || DEFAULT_SERVER,
+    key: slug(hash.get('k') || load('key') || '')
+  };
+  if (hash.get('k')) { store('key', cfg.key); store('server', cfg.server); }
+
+  const T = {
+    all: () => `${cfg.key}-wszyscy`,
+    group: g => `${cfg.key}-grupa-${slug(g)}`,
+    dev: n => `${cfg.key}-urz-${slug(n)}`,
+    reg: () => `${cfg.key}-rejestr`,
+    ack: () => `${cfg.key}-potwierdzenia`
+  };
+
+  let devices = [];
+  let sent = [];
+  try { sent = JSON.parse(load('sent') || '[]'); } catch (e) { sent = []; }
+
+  function setMsg(el, text, kind) { el.textContent = text; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function configured() { return cfg.key.length >= 8; }
+
+  function ago(ts) {
+    const s = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+    if (s < 60) return 'przed chwilą';
+    if (s < 3600) return Math.floor(s / 60) + ' min temu';
+    return Math.floor(s / 3600) + ' godz. temu';
+  }
+  function clock(ts) {
+    return new Date(ts * 1000).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+  }
+  function el(tag, text, cls) {
+    const e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  async function poll(topic) {
+    const r = await fetch(`${cfg.server}/${topic}/json?poll=1&since=12h`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const txt = await r.text();
+    return txt.split('\n').filter(Boolean)
+      .map(l => { try { return JSON.parse(l); } catch (e) { return null; } })
+      .filter(m => m && m.event === 'message');
+  }
+  function payload(m) { try { return JSON.parse(m.message); } catch (e) { return null; } }
+
+  // ---------- ustawienia ----------
+  function fillCfg() {
+    $('key').value = cfg.key;
+    $('server').value = cfg.server;
+    $('setupBox').open = !configured();
+  }
+  $('saveCfg').onclick = () => {
+    const key = slug($('key').value);
+    const server = ($('server').value.trim() || DEFAULT_SERVER).replace(/\/+$/, '');
+    if (key.length < 8 || key.length > 24) return setMsg($('cfgMsg'), 'Klucz musi mieć od 8 do 24 znaków.', 'err');
+    if (!/^https?:\/\//.test(server)) return setMsg($('cfgMsg'), 'Adres serwera musi zaczynać się od https://', 'err');
+    cfg.key = key; cfg.server = server;
+    store('key', key); store('server', server);
+    $('key').value = key;
+    setMsg($('cfgMsg'), `Zapisano. Na telefonach wpisz klucz: ${key}`, 'ok');
+    refreshAll();
+  };
+  $('genKey').onclick = () => {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    const arr = new Uint32Array(12);
+    crypto.getRandomValues(arr);
+    $('key').value = 'k-' + Array.from(arr, n => chars[n % chars.length]).join('');
+    setMsg($('cfgMsg'), 'Nowy klucz wygenerowany – kliknij „Zapisz”.', '');
+  };
+  $('copyLink').onclick = async () => {
+    if (!configured()) return setMsg($('cfgMsg'), 'Najpierw zapisz klucz.', 'err');
+    let link = location.origin + location.pathname + '#k=' + encodeURIComponent(cfg.key);
+    if (cfg.server !== DEFAULT_SERVER) link += '&s=' + encodeURIComponent(cfg.server);
+    try {
+      await navigator.clipboard.writeText(link);
+      setMsg($('cfgMsg'), 'Link skopiowany. Wyślij go osobie, która ma nadawać komunikaty.', 'ok');
+    } catch (e) {
+      window.prompt('Skopiuj link:', link);
+    }
+  };
+
+  // ---------- wybór odbiorcy ----------
+  function mode() { return document.querySelector('input[name=target]:checked').value; }
+  function fillPick() {
+    const m = mode();
+    $('pickBox').classList.toggle('hidden', m === 'all');
+    const pick = $('pick');
+    const prev = pick.value;
+    pick.innerHTML = '';
+    let items = [];
+    if (m === 'group') {
+      $('pickLabel').textContent = 'Wybierz grupę';
+      items = [...new Set(devices.map(d => d.group).filter(Boolean))].sort();
+    } else if (m === 'device') {
+      $('pickLabel').textContent = 'Wybierz urządzenie';
+      items = devices.map(d => d.name);
+    }
+    if (!items.length) pick.appendChild(el('option', '— brak na liście, wpisz ręcznie —')).value = '';
+    for (const it of items) { const o = el('option', it); o.value = it; pick.appendChild(o); }
+    if (items.includes(prev)) pick.value = prev;
+  }
+  document.querySelectorAll('input[name=target]').forEach(r => r.onchange = fillPick);
+
+  // ---------- wysyłanie ----------
+  $('send').onclick = async () => {
+    const msgEl = $('sendMsg');
+    if (!configured()) { $('setupBox').open = true; return setMsg(msgEl, 'Najpierw ustaw klucz w „Ustawieniach”.', 'err'); }
+    const text = $('text').value.trim();
+    if (!text) return setMsg(msgEl, 'Wpisz treść komunikatu.', 'err');
+    const title = $('title').value.trim() || 'Komunikat';
+    const m = mode();
+    let topic, target;
+    if (m === 'all') { topic = T.all(); target = 'wszystkie urządzenia'; }
+    else {
+      const v = $('manual').value.trim() || $('pick').value;
+      if (!slug(v)) return setMsg(msgEl, m === 'group' ? 'Wybierz lub wpisz grupę.' : 'Wybierz lub wpisz urządzenie.', 'err');
+      topic = m === 'group' ? T.group(v) : T.dev(v);
+      target = (m === 'group' ? 'grupa ' : 'urządzenie ') + slug(v);
+    }
+    const btn = $('send');
+    btn.disabled = true;
+    setMsg(msgEl, 'Wysyłanie…', '');
+    try {
+      const r = await fetch(cfg.server + '/', {
+        method: 'POST',
+        body: JSON.stringify({ topic, title, message: text, priority: $('urgent').checked ? 5 : 4 })
+      });
+      if (!r.ok) throw new Error(r.status === 429 ? 'przekroczono limit wiadomości serwera, spróbuj później' : 'HTTP ' + r.status);
+      const res = await r.json();
+      sent.unshift({ id: res.id, title, target, time: res.time || Math.floor(Date.now() / 1000) });
+      sent = sent.slice(0, 20);
+      store('sent', JSON.stringify(sent));
+      setMsg(msgEl, `Wysłano do: ${target}.`, 'ok');
+      $('text').value = ''; $('title').value = ''; $('urgent').checked = false; $('manual').value = '';
+      renderAcks(lastAcks);
+    } catch (e) {
+      setMsg(msgEl, 'Nie udało się wysłać: ' + e.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  // ---------- urządzenia ----------
+  async function loadDevices() {
+    const box = $('devices');
+    if (!configured()) { box.textContent = 'Najpierw ustaw klucz.'; return; }
+    try {
+      const msgs = await poll(T.reg());
+      const map = new Map();
+      for (const m of msgs) {
+        const p = payload(m);
+        if (!p || !p.n) continue;
+        const k = slug(p.n);
+        const prev = map.get(k);
+        if (!prev || prev.time < m.time) map.set(k, { name: k, group: slug(p.g || ''), time: m.time });
+      }
+      devices = [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+      box.innerHTML = '';
+      if (!devices.length) { box.textContent = 'Żadne urządzenie się jeszcze nie zgłosiło.'; }
+      else {
+        const t = el('table'); const h = el('tr');
+        ['Urządzenie', 'Grupa', 'Ostatnio widziane'].forEach(x => h.appendChild(el('th', x)));
+        t.appendChild(h);
+        for (const d of devices) {
+          const tr = el('tr');
+          tr.appendChild(el('td', d.name)); tr.appendChild(el('td', d.group || '—')); tr.appendChild(el('td', ago(d.time)));
+          t.appendChild(tr);
+        }
+        box.appendChild(t);
+      }
+      fillPick();
+    } catch (e) {
+      box.textContent = 'Nie udało się pobrać listy: ' + e.message;
+    }
+  }
+
+  // ---------- potwierdzenia ----------
+  let lastAcks = [];
+  async function loadAcks() {
+    if (!configured()) { $('acks').textContent = 'Najpierw ustaw klucz.'; return; }
+    try {
+      lastAcks = (await poll(T.ack())).map(m => ({ p: payload(m), time: m.time })).filter(a => a.p && a.p.id);
+      renderAcks(lastAcks);
+    } catch (e) {
+      $('acks').textContent = 'Nie udało się pobrać potwierdzeń: ' + e.message;
+    }
+  }
+  function renderAcks(acks) {
+    const box = $('acks');
+    const byId = new Map();
+    for (const s of sent) byId.set(s.id, { title: s.title, target: s.target, time: s.time, readers: [] });
+    for (const a of acks) {
+      if (!byId.has(a.p.id)) byId.set(a.p.id, { title: a.p.t || 'Komunikat', target: '', time: a.time, readers: [] });
+      const e = byId.get(a.p.id);
+      if (!e.readers.some(r => r.n === a.p.n)) e.readers.push({ n: a.p.n, time: a.time });
+    }
+    const rows = [...byId.values()].sort((a, b) => b.time - a.time).slice(0, 20);
+    box.innerHTML = '';
+    if (!rows.length) { box.textContent = 'Brak wysłanych komunikatów z ostatnich 12 godzin.'; return; }
+    const t = el('table'); const h = el('tr');
+    ['Godz.', 'Komunikat', 'Przeczytali'].forEach(x => h.appendChild(el('th', x)));
+    t.appendChild(h);
+    for (const r of rows) {
+      const tr = el('tr');
+      tr.appendChild(el('td', clock(r.time)));
+      const td = el('td'); td.appendChild(el('div', r.title));
+      if (r.target) td.appendChild(el('div', 'do: ' + r.target, 'muted'));
+      tr.appendChild(td);
+      const rd = el('td');
+      if (!r.readers.length) rd.appendChild(el('span', 'jeszcze nikt', 'muted'));
+      for (const x of r.readers) rd.appendChild(el('span', `${x.n} (${clock(x.time)})`, 'pill'));
+      tr.appendChild(rd);
+      t.appendChild(tr);
+    }
+    box.appendChild(t);
+  }
+
+  function refreshAll() { loadDevices(); loadAcks(); }
+  $('refresh').onclick = refreshAll;
+
+  fillCfg();
+  fillPick();
+  refreshAll();
+  setInterval(loadAcks, 15000);
+  setInterval(loadDevices, 60000);
+})();
+</script>
+</body>
+</html>
